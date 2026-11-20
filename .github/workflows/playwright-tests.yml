@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
 
     env:
-      HEADLESS: 'true'
+      HEADLESS: 'false'
       BROWSER: chromium
 
     steps:
@@ -43,4 +43,4 @@ jobs:
           -Dexec.args="install --with-deps chromium"
 
       - name: Run tests
-        run: mvn -B test --no-transfer-progress
+        run: xvfb-run mvn -B test --no-transfer-progress
