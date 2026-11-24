@@ -5,7 +5,7 @@ import com.saurabh.automation.pages.DashboardPage;
 import com.saurabh.automation.pages.LoginPage;
 import org.testng.annotations.Test;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 
 public class LoginTest extends BaseTest {
 
@@ -18,61 +18,58 @@ public class LoginTest extends BaseTest {
                 .open()
                 .loginAs(USERNAME, PASSWORD);
 
-        assertThat(dashboardPage.isDisplayed()).isTrue();
+        assertThat(dashboardPage.heading()).isVisible();
     }
 
     @Test
-    public void shouldShowErrorForInvalidPassword(){
+    public void shouldShowErrorForInvalidPassword() {
         LoginPage loginPage = new LoginPage(page())
                 .open()
                 .enterUsername("Admin")
                 .enterPassword("wrongPassword")
                 .clickLogin();
 
-        assertThat(loginPage.getErrorMessage())
-                .isEqualTo("Invalid credentials");
+        assertThat(loginPage.errorAlert()).hasText("Invalid credentials");
     }
 
     @Test
-    public void shouldShowErrorForInvalidUsername(){
+    public void shouldShowErrorForInvalidUsername() {
         LoginPage loginPage = new LoginPage(page())
                 .open()
                 .enterUsername("Admin123")
                 .enterPassword("wrongPassword")
                 .clickLogin();
 
-        assertThat(loginPage.getErrorMessage())
-                .isEqualTo("Invalid credentials");
+        assertThat(loginPage.errorAlert()).hasText("Invalid credentials");
     }
 
-    @Test void shouldShowRequiredForBlankUsername(){
+    @Test
+    public void shouldShowRequiredForBlankUsername() {
         LoginPage loginPage = new LoginPage(page())
                 .open()
                 .enterPassword("admin123")
                 .clickLogin();
-        assertThat(loginPage.getRequiredUsernameFieldErrorMessage())
-                .isEqualTo("Required");
 
+        assertThat(loginPage.usernameRequiredError()).hasText("Required");
     }
 
-    @Test void shouldShowRequiredForBlankPassword(){
+    @Test
+    public void shouldShowRequiredForBlankPassword() {
         LoginPage loginPage = new LoginPage(page())
                 .open()
                 .enterUsername("Admin123")
                 .clickLogin();
-        assertThat(loginPage.getRequiredPasswordFieldErrorMessage())
-                .isEqualTo("Required");
 
+        assertThat(loginPage.passwordRequiredError()).hasText("Required");
     }
 
-    @Test void shouldShowRequiredMessagesForBlankUsernameAndPassword(){
+    @Test
+    public void shouldShowRequiredMessagesForBlankUsernameAndPassword() {
         LoginPage loginPage = new LoginPage(page())
                 .open()
                 .clickLogin();
-        assertThat(loginPage.getRequiredUsernameFieldErrorMessage())
-                .isEqualTo("Required");
-        assertThat(loginPage.getRequiredPasswordFieldErrorMessage())
-                .isEqualTo("Required");
 
+        assertThat(loginPage.usernameRequiredError()).hasText("Required");
+        assertThat(loginPage.passwordRequiredError()).hasText("Required");
     }
 }
