@@ -1,12 +1,10 @@
 package com.saurabh.automation.tests.login;
 
-
 import com.saurabh.automation.base.BaseTest;
-import com.saurabh.automation.pages.DashboardPage;
 import com.saurabh.automation.pages.LoginPage;
 import org.testng.annotations.Test;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 
 public class DashboardTest extends BaseTest {
 
@@ -15,13 +13,12 @@ public class DashboardTest extends BaseTest {
 
     @Test
     public void shouldLogoutAndReturnToLoginPage() {
-
-        DashboardPage dashboardPage = new LoginPage(page())
+        LoginPage loginPage = new LoginPage(page())
                 .open()
-                .loginAs(USERNAME, PASSWORD);
+                .loginAs(USERNAME, PASSWORD)
+                .logout()
+                .waitUntilLoaded();
 
-        LoginPage loginPage = dashboardPage.logout();
-
-        // verification will go here
+        assertThat(loginPage.loginButton()).isVisible();
     }
 }

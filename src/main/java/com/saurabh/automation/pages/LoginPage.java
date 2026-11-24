@@ -12,6 +12,9 @@ import com.saurabh.automation.config.TestConfig;
  * touches {@code PlaywrightManager} or any {@link ThreadLocal} state, and it
  * performs no assertions. This class owns the login URL path; {@link
  * TestConfig} supplies only the base URL.</p>
+ *
+ * <p>Elements that tests need to verify are exposed as {@link Locator}s so
+ * tests can use Playwright's auto-retrying web-first assertions.</p>
  */
 public final class LoginPage {
 
@@ -21,24 +24,22 @@ public final class LoginPage {
     private final Locator usernameInput;
     private final Locator passwordInput;
     private final Locator loginButton;
-    private final Locator errorMessage;
-    private final Locator requiredUsernameFieldErrorMessage;
-    private final Locator requiredPasswordFieldErrorMessage;
+    private final Locator errorAlert;
+    private final Locator usernameRequiredError;
+    private final Locator passwordRequiredError;
 
     public LoginPage(Page page) {
         this.page = page;
         this.usernameInput = page.getByPlaceholder("Username");
         this.passwordInput = page.getByPlaceholder("Password");
         this.loginButton = page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Login"));
-        this.errorMessage = page.getByRole(AriaRole.ALERT);
-        this.requiredUsernameFieldErrorMessage = page.locator(
-                "//input[@placeholder='Username']/ancestor::div[@class='oxd-form-row']"
-                        + "//span[contains(@class,'oxd-input-field-error-message')]"
-        );
-        this.requiredPasswordFieldErrorMessage = page.locator(
-                "//input[@placeholder='Password']/ancestor::div[@class='oxd-form-row']"
-                        + "//span[contains(@class,'oxd-input-field-error-message')]"
-        );
+        this.errorAlert = page.getByRole(AriaRole.ALERT);
+        this.usernameRequiredError = page.locator(".oxd-form-row")
+                .filter(new Locator.FilterOptions().setHas(usernameInput))
+                .locator(".oxd-input-field-error-message");
+        this.passwordRequiredError = page.locator(".oxd-form-row")
+                .filter(new Locator.FilterOptions().setHas(passwordInput))
+                .locator(".oxd-input-field-error-message");
     }
 
     /**
@@ -52,7 +53,18 @@ public final class LoginPage {
     }
 
     /**
-     * Submits the login form with the given credentials.
+     * Waits until the browser is on the login page URL, e.g. after logout.
+     *
+     * @return this page, for chaining
+     */
+    public LoginPage waitUntilLoaded() {
+        page.waitForURL("**/auth/login");
+        return this;
+    }
+
+    /**
+     * Submits the login form with the given credentials and waits for the
+     * post-login navigation to the dashboard.
      *
      * @return the {@link DashboardPage} landed on after a successful login
      */
@@ -60,6 +72,7 @@ public final class LoginPage {
         usernameInput.fill(username);
         passwordInput.fill(password);
         loginButton.click();
+        page.waitForURL("**/dashboard/**");
         return new DashboardPage(page);
     }
 
@@ -73,20 +86,53 @@ public final class LoginPage {
         return this;
     }
 
+    /**
+     * Clicks Login without waiting for any navigation, so it can be used for
+     * negative scenarios that stay on the login page.
+     *
+     * @return this page, for chaining
+     */
     public LoginPage clickLogin() {
         loginButton.click();
         return this;
     }
 
-    public String getErrorMessage() {
-        return errorMessage.textContent();
+    /**
+     * Opens the social-media link whose {@code href} contains the given text
+     * (e.g. {@code "linkedin"}) and returns the new tab it opens.
+     *
+     * @param hrefContains a substring that uniquely identifies the link's href
+     * @return the popup {@link Page} opened by the link
+     */
+    public Page openSocialLink(String hrefContains) {
+        return page.waitForPopup(() -> page.locator("a[href*='" + hrefContains + "']").click());
     }
 
-    public String getRequiredUsernameFieldErrorMessage() {
-        return requiredUsernameFieldErrorMessage.textContent();
+    /**
+     * @return the Login button
+     */
+    public Locator loginButton() {
+        return loginButton;
     }
 
-    public String getRequiredPasswordFieldErrorMessage() {
-        return requiredPasswordFieldErrorMessage.textContent();
+    /**
+     * @return the alert shown for invalid credentials
+     */
+    public Locator errorAlert() {
+        return errorAlert;
+    }
+
+    /**
+     * @return the "Required" validation message under the Username field
+     */
+    public Locator usernameRequiredError() {
+        return usernameRequiredError;
+    }
+
+    /**
+     * @return the "Required" validation message under the Password field
+     */
+    public Locator passwordRequiredError() {
+        return passwordRequiredError;
     }
 }
