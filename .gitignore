@@ -74,3 +74,5 @@ storageState*.json
 ### Temporary development notes (not for version control) ###
 EmployeeTest_Fix_Summary.txt
 PageObject_Review_Summary.txt
+### Allure run history (local only) ###
+allure-history.jsonl

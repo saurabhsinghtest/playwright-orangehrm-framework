@@ -6,15 +6,20 @@ import com.saurabh.automation.pages.EmployeeDetailsPage;
 import com.saurabh.automation.pages.LoginPage;
 import com.saurabh.automation.testdata.EmployeeData;
 import com.saurabh.automation.testdata.TestDataFactory;
+import io.qameta.allure.*;
 import org.testng.annotations.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
+@Epic("OrangeHRM")
+@Feature("PIM")
+@Story("Add Employee")
 public class EmployeeTest extends BaseTest {
 
     private static final String USERNAME = "Admin";
     private static final String PASSWORD = "admin123";
 
-    @Test
+    @Test(description = "P-01: Add employee with first, middle and last name")
+    @Severity(SeverityLevel.CRITICAL)
     public void shouldAddEmployeeSuccessfully() {
 
         EmployeeData employee = TestDataFactory.randomEmployee();
