@@ -27,7 +27,7 @@ public class AddEmployeeTest extends BaseTest {
                 .clickAddEmployee()
                 .clickSaveExpectingErrors();
         assertThat(addEmployeePage.firstNameRequiredError()).hasText("Required");
-        assertThat(addEmployeePage.lastNameRequiredError()).hasText("Required");
+        assertThat(addEmployeePage.lastNameRequiredError()).hasText("Requiredd");
         assertThat(page()).hasURL(Pattern.compile(".*/pim/addEmployee"));
     }
 
