@@ -7,6 +7,7 @@ export default {
             options: {
                 reportName: "OrangeHRM UI Automation",
                 reportLanguage: "en",
+                singleFile: true,
             },
         },
     },

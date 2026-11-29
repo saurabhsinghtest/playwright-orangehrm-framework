@@ -2,24 +2,41 @@ name: Playwright Java Tests
 
 on:
   push:
-    branches:
-      - main
-
+    branches: [main, develop]
   pull_request:
-    branches:
-      - main
+    branches: [main]
+  schedule:
+    - cron: '0 6 * * 1-5'        # nightly regression: Mon-Fri 06:00 UTC
+  workflow_dispatch:              # adds a manual "Run workflow" button
+    inputs:                       # NEW: choice shown on the manual run button
+      headless:
+        description: 'Run browsers headless? (false = headed)'
+        type: choice
+        options: ['false', 'true']
+        default: 'false'
 
 permissions:
   contents: read
 
+concurrency:                      # a new push cancels the older run on the same branch
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
-    name: UI Tests - Chromium
+    name: UI Tests - ${{ matrix.browser }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    strategy:
+      fail-fast: false            # one browser failing doesn't cancel the others
+      matrix:
+        browser: [chromium, firefox, webkit]
 
     env:
-      HEADLESS: 'false'
-      BROWSER: chromium
+      # CHANGED: headed by default; push/PR/nightly have no input, so they fall back to 'false'
+      HEADLESS: ${{ github.event.inputs.headless || 'false' }}
+      BROWSER: ${{ matrix.browser }}
 
     steps:
       - name: Checkout repository
@@ -32,15 +49,99 @@ jobs:
           java-version: '21'
           cache: maven
 
-      - name: Build project
-        run: mvn -B install -DskipTests --no-transfer-progress
+      - name: Compile
+        run: mvn -B test-compile --no-transfer-progress
 
-      - name: Install Playwright Chromium
+      - name: Install Playwright browser (${{ matrix.browser }})
         run: >
-          mvn exec:java
-          -e
+          mvn -B exec:java -e --no-transfer-progress
           -Dexec.mainClass=com.microsoft.playwright.CLI
-          -Dexec.args="install --with-deps chromium"
+          -Dexec.args="install --with-deps ${{ matrix.browser }}"
 
-      - name: Run tests
-        run: xvfb-run mvn -B test --no-transfer-progress
+      # NEW: headed browsers need a display; Xvfb is a virtual (invisible) screen
+      - name: Ensure Xvfb is installed (headed mode only)
+        if: env.HEADLESS == 'false'
+        run: |
+          if ! command -v xvfb-run >/dev/null; then
+            sudo apt-get update && sudo apt-get install -y xvfb
+          fi
+
+      # CHANGED: headed runs inside xvfb-run, headless runs directly
+      - name: Run tests (headless=${{ env.HEADLESS }})
+        run: |
+          if [ "$HEADLESS" = "false" ]; then
+            xvfb-run --auto-servernum mvn -B test --no-transfer-progress
+          else
+            mvn -B test --no-transfer-progress
+          fi
+
+      - name: Set up Node.js (for Allure CLI)
+        if: always()
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Generate Allure report
+        if: always()
+        run: npx -y allure@3.33.0 generate target/allure-results
+
+      - name: Upload Allure report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: allure-report-${{ matrix.browser }}
+          path: target/allure-report
+          retention-days: 14
+
+      - name: Upload screenshots and traces
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: failure-artifacts-${{ matrix.browser }}
+          path: |
+            target/screenshots
+            target/traces
+          if-no-files-found: ignore
+          retention-days: 14
+  notify:
+    name: Email test report
+    needs: test                 # waits for all 3 browser jobs
+    if: always()                # send even when tests failed
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download Allure reports (all browsers)
+        uses: actions/download-artifact@v8
+        with:
+          pattern: allure-report-*
+          path: reports
+
+      - name: Zip reports
+        run: |
+          if [ -d reports ]; then
+            cd reports && zip -r ../allure-reports.zip .
+          fi
+
+      - name: Send email
+        uses: dawidd6/action-send-mail@v24
+        with:
+          server_address: smtp.gmail.com
+          server_port: 465
+          secure: true
+          username: ${{ secrets.MAIL_USERNAME }}
+          password: ${{ secrets.MAIL_PASSWORD }}
+          from: OrangeHRM CI <${{ secrets.MAIL_USERNAME }}>
+          to: ${{ secrets.MAIL_TO }}
+          subject: "[${{ needs.test.result == 'success' && 'PASSED' || 'FAILED' }}] OrangeHRM UI Tests - ${{ github.ref_name }} #${{ github.run_number }}"
+          html_body: |
+            <h3>OrangeHRM UI Automation - ${{ needs.test.result == 'success' && '✅ PASSED' || '❌ FAILED' }}</h3>
+            <table cellpadding="4">
+              <tr><td><b>Branch</b></td><td>${{ github.ref_name }}</td></tr>
+              <tr><td><b>Trigger</b></td><td>${{ github.event_name }}</td></tr>
+              <tr><td><b>Commit</b></td><td>${{ github.sha }}</td></tr>
+              <tr><td><b>Browsers</b></td><td>chromium, firefox, webkit</td></tr>
+            </table>
+            <p><a href="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}">
+              Open the run on GitHub</a> (logs, screenshots, traces)</p>
+            <p>The Allure reports for each browser are attached (unzip and open <code>index.html</code>).</p>
+          attachments: allure-reports.zip
