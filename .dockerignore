@@ -1,0 +1,10 @@
+target/
+.git/
+.github/
+.idea/
+.m2/
+allure-report/
+allure-history.jsonl
+*.log
+EmployeeTest_Fix_Summary.txt
+PageObject_Review_Summary.txt
