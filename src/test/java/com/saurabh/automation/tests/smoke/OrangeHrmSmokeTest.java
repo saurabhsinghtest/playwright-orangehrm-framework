@@ -12,7 +12,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Story("Application availability")
 public class OrangeHrmSmokeTest extends BaseTest {
 
-    @Test(description = "OrangeHRM login page opens")
+    @Test(groups = "smoke", description = "OrangeHRM login page opens")
     @Severity(SeverityLevel.BLOCKER)
     public void shouldOpenOrangeHrmLoginPage() {
         page().navigate(TestConfig.baseUrl() + "/web/index.php/auth/login");

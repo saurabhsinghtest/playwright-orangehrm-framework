@@ -14,7 +14,7 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
 public class DashboardTest extends BaseTest {
 
 
-    @Test(description = "Logout returns the user to the Login page")
+    @Test(groups = "smoke", description = "Logout returns the user to the Login page")
     @Severity(SeverityLevel.CRITICAL)
     public void shouldLogoutAndReturnToLoginPage() {
         LoginPage loginPage = new LoginPage(page())

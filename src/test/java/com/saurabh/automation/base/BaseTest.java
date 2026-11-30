@@ -54,7 +54,7 @@ public abstract class BaseTest {
         }
     }
 
-    @BeforeMethod
+    @BeforeMethod(alwaysRun = true)
     public void setUp() {
         PlaywrightManager.initialize();
     }

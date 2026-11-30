@@ -18,7 +18,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 public class EmployeeTest extends BaseTest {
 
 
-    @Test(description = "P-01: Add employee with first, middle and last name")
+    @Test(groups = "smoke", description = "P-01: Add employee with first, middle and last name")
     @Severity(SeverityLevel.CRITICAL)
     public void shouldAddEmployeeSuccessfully() {
 

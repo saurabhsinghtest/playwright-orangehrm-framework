@@ -72,9 +72,9 @@ jobs:
       - name: Run tests (headless=${{ env.HEADLESS }})
         run: |
           if [ "$HEADLESS" = "false" ]; then
-            xvfb-run --auto-servernum mvn -B test --no-transfer-progress
+            xvfb-run --auto-servernum mvn -B test -Dsuite=${{ github.event_name == 'schedule' && 'regression' || 'smoke' }} --no-transfer-progress
           else
-            mvn -B test --no-transfer-progress
+            mvn -B test -Dsuite=${{ github.event_name == 'schedule' && 'regression' || 'smoke' }} --no-transfer-progress
           fi
 
       - name: Set up Node.js (for Allure CLI)

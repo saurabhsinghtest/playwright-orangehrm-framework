@@ -15,7 +15,7 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
 public class LoginTest extends BaseTest {
 
 
-    @Test(description = "Login with valid credentials opens the Dashboard")
+    @Test(groups = "smoke", description = "Login with valid credentials opens the Dashboard")
     @Severity(SeverityLevel.BLOCKER)
     public void shouldLoginWithValidCredentials() {
         DashboardPage dashboardPage = new LoginPage(page())
