@@ -1,6 +1,7 @@
 package com.saurabh.automation.tests.login;
 
 import com.saurabh.automation.base.BaseTest;
+import com.saurabh.automation.config.TestConfig;
 import com.saurabh.automation.pages.DashboardPage;
 import com.saurabh.automation.pages.LoginPage;
 import io.qameta.allure.*;
@@ -13,15 +14,13 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
 @Story("Login")
 public class LoginTest extends BaseTest {
 
-    private static final String USERNAME = "Admin";
-    private static final String PASSWORD = "admin123";
 
     @Test(description = "Login with valid credentials opens the Dashboard")
     @Severity(SeverityLevel.BLOCKER)
     public void shouldLoginWithValidCredentials() {
         DashboardPage dashboardPage = new LoginPage(page())
                 .open()
-                .loginAs(USERNAME, PASSWORD);
+                .loginAs(TestConfig.username(), TestConfig.password());
 
         assertThat(dashboardPage.heading()).isVisible();
     }

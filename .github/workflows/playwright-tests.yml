@@ -37,6 +37,8 @@ jobs:
       # CHANGED: headed by default; push/PR/nightly have no input, so they fall back to 'false'
       HEADLESS: ${{ github.event.inputs.headless || 'false' }}
       BROWSER: ${{ matrix.browser }}
+      APP_USERNAME: ${{ secrets.APP_USERNAME }}
+      APP_PASSWORD: ${{ secrets.APP_PASSWORD }}
 
     steps:
       - name: Checkout repository
