@@ -26,7 +26,7 @@ pipeline {
 
     // ---- Job-wide options --------------------------------------------
     options {
-        timeout(time: 45, unit: 'MINUTES')            // kill a stuck build after 45 minutes
+        timeout(time: 45, unit: 'MINUTES')             // kill a stuck build after 45 minutes
         buildDiscarder(logRotator(numToKeepStr: '20')) // keep only the last 20 builds (saves disk)
         timestamps()                                   // add a time to every console log line
     }
@@ -34,13 +34,18 @@ pipeline {
     // ---- Variables available to every stage --------------------------
     environment {
         // Unique image tag per build, e.g. orangehrm-tests:42
-        IMAGE = "orangehrm-tests:${env.BUILD_NUMBER}"
+        IMAGE        = "orangehrm-tests:${env.BUILD_NUMBER}"
+
+        // UPDATED: read the build parameters via 'params' (always set),
+        // with safe defaults as a fallback. Fixes the empty "testng-.xml".
+        TEST_SUITE   = "${params.SUITE ?: 'smoke'}"
+        TEST_BROWSER = "${params.BROWSER ?: 'chromium'}"
     }
 
     stages {
 
         // Note: before this, Jenkins automatically checks out the repo
-        // (branch develop) using the 'github-token' credential.
+        // using the 'github-token' credential.
 
         // ---- Stage 1: build the same Docker image you use locally ----
         stage('Build test image') {
@@ -69,10 +74,11 @@ pipeline {
                         # -v ...      : container's /tests/target = workspace's target (reports come out)
                         docker run --rm --init --ipc=host \
                           -e APP_USERNAME -e APP_PASSWORD \
-                          -e BROWSER="$BROWSER" -e HEADLESS=true \
+                          -e BROWSER="$TEST_BROWSER" -e HEADLESS=true \
                           -v "$WORKSPACE/target:/tests/target" \
-                          "$IMAGE" mvn -B test -Dsuite="$SUITE" --no-transfer-progress
+                          "$IMAGE" mvn -B test -Dsuite="$TEST_SUITE" --no-transfer-progress
                     '''
+                    // UPDATED: the two lines above use $TEST_BROWSER and $TEST_SUITE
                 }
             }
         }
@@ -85,18 +91,26 @@ pipeline {
             // otherwise the next build can't delete the old target folder.
             sh 'docker run --rm -v "$WORKSPACE/target:/tests/target" "$IMAGE" chown -R "$(id -u):$(id -g)" /tests/target || true'
 
-            // Build the Allure report from the results (Allure plugin + 'allure' tool)
-            allure results: [[path: 'target/allure-results']]
+            // UPDATED: build the Allure report, but never let a report problem
+            // stop the steps below (email, cleanup) from running.
+            script {
+                try {
+                    allure results: [[path: 'target/allure-results']]
+                } catch (err) {
+                    echo "Allure report skipped: ${err.message}"
+                }
+            }
 
             // Keep failure screenshots and Playwright traces downloadable from the build page
             archiveArtifacts artifacts: 'target/screenshots/**, target/traces/**', allowEmptyArchive: true
 
             // Email the result. Recipient comes from Jenkins settings (Default Recipients),
             // so no email address is stored in the code.
+            // UPDATED: subject and body use TEST_SUITE / TEST_BROWSER.
             emailext(
                 to: '$DEFAULT_RECIPIENTS',
-                subject: "${currentBuild.currentResult}: OrangeHRM ${params.SUITE} on ${params.BROWSER} #${env.BUILD_NUMBER}",
-                body: """<p><b>${currentBuild.currentResult}</b> - suite <b>${params.SUITE}</b>, browser <b>${params.BROWSER}</b></p>
+                subject: "${currentBuild.currentResult}: OrangeHRM ${env.TEST_SUITE} on ${env.TEST_BROWSER} #${env.BUILD_NUMBER}",
+                body: """<p><b>${currentBuild.currentResult}</b> - suite <b>${env.TEST_SUITE}</b>, browser <b>${env.TEST_BROWSER}</b></p>
                          <p><a href="${env.BUILD_URL}">Open the build</a> | <a href="${env.BUILD_URL}allure">Allure report</a></p>""",
                 mimeType: 'text/html'
             )
