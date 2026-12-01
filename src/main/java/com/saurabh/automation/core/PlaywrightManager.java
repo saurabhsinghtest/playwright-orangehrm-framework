@@ -8,6 +8,15 @@ import com.microsoft.playwright.Playwright;
 import com.saurabh.automation.config.TestConfig;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import com.microsoft.playwright.Tracing;
+import io.qameta.allure.Allure;
+import io.qameta.allure.AttachmentOptions;
+
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 
 public final class PlaywrightManager {
 
@@ -25,6 +34,8 @@ public final class PlaywrightManager {
 
     private static final ThreadLocal<Page> PAGE =
             new ThreadLocal<>();
+    private static final Path SCREENSHOT_DIR = Paths.get("target", "screenshots");
+    private static final Path TRACE_DIR = Paths.get("target", "traces");
 
     private PlaywrightManager() {
     }
@@ -55,6 +66,15 @@ public final class PlaywrightManager {
             CONTEXT.set(context);
 
             log.info("Browser context created successfully");
+            CONTEXT.set(context);
+
+            log.info("Browser context created successfully");
+
+            context.tracing().start(new Tracing.StartOptions()
+                    .setScreenshots(true)
+                    .setSnapshots(true));
+
+            log.info("Tracing started");
 
             Page page =
                     context.newPage();
@@ -113,7 +133,55 @@ public final class PlaywrightManager {
 
         return page;
     }
+    public static void captureFailureArtifacts(String testName) {
 
+        String fileName = testName + "_" + System.currentTimeMillis();
+
+        try {
+            Page page = PAGE.get();
+            if (page != null) {
+                Path screenshotPath = SCREENSHOT_DIR.resolve(fileName + ".png");
+                byte[] png = page.screenshot(new Page.ScreenshotOptions()
+                        .setPath(screenshotPath)
+                        .setFullPage(true));
+                Allure.attachment("Screenshot on failure", "image/png",
+                        new ByteArrayInputStream(png),
+                        AttachmentOptions.withFileExtension("png"));
+                Allure.attachment("Page URL", page.url());
+                log.info("Failure screenshot saved: {}", screenshotPath);
+            }
+        } catch (Exception exception) {
+            log.warn("Could not capture failure screenshot", exception);
+        }
+
+        try {
+            BrowserContext context = CONTEXT.get();
+            if (context != null) {
+                Path tracePath = TRACE_DIR.resolve(fileName + ".zip");
+                context.tracing().stop(new Tracing.StopOptions().setPath(tracePath));
+                try (InputStream trace = Files.newInputStream(tracePath)) {
+                    Allure.attachment("Playwright trace", "application/zip", trace,
+                            AttachmentOptions.withFileExtension("zip"));
+                }
+                log.info("Failure trace saved: {}", tracePath);
+            }
+        } catch (Exception exception) {
+            log.warn("Could not save failure trace", exception);
+        }
+    }
+
+    /**
+     * Stops tracing without saving anything (used when a test passes).
+     */
+    public static void discardTrace() {
+        try {
+            if (CONTEXT.get() != null) {
+                CONTEXT.get().tracing().stop();
+            }
+        } catch (Exception exception) {
+            log.warn("Could not stop tracing", exception);
+        }
+    }
     public static void cleanup() {
 
         log.info("Starting Playwright cleanup");
